@@ -1,0 +1,6 @@
+{
+  "name": "Global Currency & Price Comparator",
+  "description": "Worldwide currency exchange rate and global product price comparison engine covering all countries and currencies with live rates and purchasing parity metrics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
