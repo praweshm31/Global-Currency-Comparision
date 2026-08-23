@@ -2,92 +2,267 @@ import { ExchangeRatesData } from '../types';
 import { FALLBACK_RATES_USD } from '../data/fallbackRates';
 import { ALL_CURRENCIES, CURRENCY_MAP } from '../data/currencies';
 
-const CACHE_KEY = 'global_fx_rates_cache_v2';
-const CACHE_EXPIRY_MS = 60 * 60 * 1000; // 1 hour
+const CACHE_KEY = 'global_fx_rates_cache_v3';
+// 15-minute intra-day cache expiry so rates automatically update throughout the day
+const CACHE_EXPIRY_MS = 15 * 60 * 1000;
 
-export async function fetchLiveRates(baseCurrency: string = 'USD'): Promise<ExchangeRatesData> {
-  // Check local storage cache first
-  try {
-    const cached = localStorage.getItem(`${CACHE_KEY}_${baseCurrency}`);
-    if (cached) {
-      const parsed: ExchangeRatesData = JSON.parse(cached);
-      if (Date.now() - parsed.timestamp < CACHE_EXPIRY_MS && parsed.rates && Object.keys(parsed.rates).length > 20) {
-        return parsed;
+/**
+ * Fetches real-time, daily updated live currency exchange rates from open financial providers.
+ * Tries 5 global providers in sequence with automatic fallback and cache management.
+ */
+export async function fetchLiveRates(
+  baseCurrency: string = 'USD',
+  forceRefresh: boolean = false
+): Promise<ExchangeRatesData> {
+  const normalizedBase = baseCurrency.toUpperCase();
+  const todayDateStr = new Date().toISOString().split('T')[0];
+
+  // 1. Check local storage cache (if not forced to refresh)
+  if (!forceRefresh) {
+    try {
+      const cached = localStorage.getItem(`${CACHE_KEY}_${normalizedBase}`);
+      if (cached) {
+        const parsed: ExchangeRatesData = JSON.parse(cached);
+        const isFresh = Date.now() - parsed.timestamp < CACHE_EXPIRY_MS;
+        const isSameDay = parsed.date === todayDateStr;
+        const hasValidRates = parsed.rates && Object.keys(parsed.rates).length > 20;
+
+        // If cached today and within fresh window, return cached rates
+        if (isFresh && isSameDay && hasValidRates) {
+          return parsed;
+        }
       }
+    } catch (e) {
+      console.warn('Could not read rates cache:', e);
     }
-  } catch (e) {
-    console.warn('Could not read rates cache:', e);
   }
 
-  // Attempt Primary Free Open Exchange Rates API (open.er-api.com, no auth needed, fast)
+  // Provider 1: Open Exchange Rates API (open.er-api.com) - Real-time Live Quotes
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
-    const res = await fetch(`https://open.er-api.com/v6/latest/${baseCurrency}`, {
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`https://open.er-api.com/v6/latest/${normalizedBase}`, {
       signal: controller.signal,
+      cache: forceRefresh ? 'no-cache' : 'default',
+    });
+    clearTimeout(timeoutId);
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.rates && data.result === 'success') {
+        const mergedRates = normalizeRatesWithFallback(data.rates, normalizedBase);
+        const result: ExchangeRatesData = {
+          base: normalizedBase,
+          rates: mergedRates,
+          timestamp: Date.now(),
+          date: data.time_last_update_utc ? data.time_last_update_utc.substring(0, 16) : todayDateStr,
+          lastUpdated: new Date().toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          nextUpdate: data.time_next_update_utc || undefined,
+          provider: 'Open Exchange Rates (Live Daily Feed)',
+          isFallback: false,
+        };
+        try {
+          localStorage.setItem(`${CACHE_KEY}_${normalizedBase}`, JSON.stringify(result));
+        } catch {}
+        return result;
+      }
+    }
+  } catch (err) {
+    console.warn('Provider 1 (open.er-api) failed, switching to Provider 2...', err);
+  }
+
+  // Provider 2: ExchangeRate-API v4 Mirror
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`https://api.exchangerate-api.com/v4/latest/${normalizedBase}`, {
+      signal: controller.signal,
+      cache: forceRefresh ? 'no-cache' : 'default',
     });
     clearTimeout(timeoutId);
 
     if (res.ok) {
       const data = await res.json();
       if (data && data.rates) {
-        // Merge with all known currency codes to guarantee 100% coverage
-        const mergedRates = normalizeRatesWithFallback(data.rates, baseCurrency);
+        const mergedRates = normalizeRatesWithFallback(data.rates, normalizedBase);
         const result: ExchangeRatesData = {
-          base: baseCurrency,
+          base: normalizedBase,
           rates: mergedRates,
           timestamp: Date.now(),
-          lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          provider: 'Open Exchange Rates (Live)',
+          date: data.date || todayDateStr,
+          lastUpdated: new Date().toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          provider: 'ExchangeRate-API Global Market',
           isFallback: false,
         };
         try {
-          localStorage.setItem(`${CACHE_KEY}_${baseCurrency}`, JSON.stringify(result));
+          localStorage.setItem(`${CACHE_KEY}_${normalizedBase}`, JSON.stringify(result));
         } catch {}
         return result;
       }
     }
   } catch (err) {
-    console.warn('Primary rate fetch failed, trying secondary mirror...', err);
+    console.warn('Provider 2 (exchangerate-api v4) failed, switching to Provider 3...', err);
   }
 
-  // Attempt Secondary API (api.exchangerate-api.com/v4)
+  // Provider 3: FawazAhmed Currency API (jsDelivr CDN Daily Updates)
+  try {
+    const baseLower = normalizedBase.toLowerCase();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(
+      `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${baseLower}.json`,
+      {
+        signal: controller.signal,
+        cache: forceRefresh ? 'no-cache' : 'default',
+      }
+    );
+    clearTimeout(timeoutId);
+
+    if (res.ok) {
+      const data = await res.json();
+      const rawRates = data[baseLower];
+      if (rawRates) {
+        // Convert lowercase keys to uppercase
+        const upperRates: Record<string, number> = {};
+        Object.keys(rawRates).forEach((k) => {
+          upperRates[k.toUpperCase()] = rawRates[k];
+        });
+        const mergedRates = normalizeRatesWithFallback(upperRates, normalizedBase);
+        const result: ExchangeRatesData = {
+          base: normalizedBase,
+          rates: mergedRates,
+          timestamp: Date.now(),
+          date: data.date || todayDateStr,
+          lastUpdated: new Date().toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          provider: 'Daily Central Bank & FX Rates',
+          isFallback: false,
+        };
+        try {
+          localStorage.setItem(`${CACHE_KEY}_${normalizedBase}`, JSON.stringify(result));
+        } catch {}
+        return result;
+      }
+    }
+  } catch (err) {
+    console.warn('Provider 3 (FawazAhmed jsDelivr) failed, switching to Provider 4...', err);
+  }
+
+  // Provider 4: FawazAhmed Currency API (Cloudflare Pages Mirror)
+  try {
+    const baseLower = normalizedBase.toLowerCase();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(
+      `https://latest.currency-api.pages.dev/v1/currencies/${baseLower}.json`,
+      {
+        signal: controller.signal,
+        cache: forceRefresh ? 'no-cache' : 'default',
+      }
+    );
+    clearTimeout(timeoutId);
+
+    if (res.ok) {
+      const data = await res.json();
+      const rawRates = data[baseLower];
+      if (rawRates) {
+        const upperRates: Record<string, number> = {};
+        Object.keys(rawRates).forEach((k) => {
+          upperRates[k.toUpperCase()] = rawRates[k];
+        });
+        const mergedRates = normalizeRatesWithFallback(upperRates, normalizedBase);
+        const result: ExchangeRatesData = {
+          base: normalizedBase,
+          rates: mergedRates,
+          timestamp: Date.now(),
+          date: data.date || todayDateStr,
+          lastUpdated: new Date().toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          provider: 'Global Daily FX Feed (Cloudflare)',
+          isFallback: false,
+        };
+        try {
+          localStorage.setItem(`${CACHE_KEY}_${normalizedBase}`, JSON.stringify(result));
+        } catch {}
+        return result;
+      }
+    }
+  } catch (err) {
+    console.warn('Provider 4 (Cloudflare Mirror) failed, switching to Provider 5...', err);
+  }
+
+  // Provider 5: Frankfurter API (European Central Bank Reference Rates)
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
-    const res = await fetch(`https://api.exchangerate-api.com/v4/latest/${baseCurrency}`, {
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`https://api.frankfurter.dev/v1/latest?base=${normalizedBase}`, {
       signal: controller.signal,
+      cache: forceRefresh ? 'no-cache' : 'default',
     });
     clearTimeout(timeoutId);
 
     if (res.ok) {
       const data = await res.json();
       if (data && data.rates) {
-        const mergedRates = normalizeRatesWithFallback(data.rates, baseCurrency);
+        const mergedRates = normalizeRatesWithFallback(data.rates, normalizedBase);
         const result: ExchangeRatesData = {
-          base: baseCurrency,
+          base: normalizedBase,
           rates: mergedRates,
           timestamp: Date.now(),
-          lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          provider: 'ExchangeRate-API (Live Mirror)',
+          date: data.date || todayDateStr,
+          lastUpdated: new Date().toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          provider: 'European Central Bank (Frankfurter)',
           isFallback: false,
         };
         try {
-          localStorage.setItem(`${CACHE_KEY}_${baseCurrency}`, JSON.stringify(result));
+          localStorage.setItem(`${CACHE_KEY}_${normalizedBase}`, JSON.stringify(result));
         } catch {}
         return result;
       }
     }
   } catch (err) {
-    console.warn('Secondary mirror rate fetch failed, using offline fallback baseline.', err);
+    console.warn('Provider 5 (Frankfurter) failed. Using emergency baseline fallback.', err);
   }
 
-  // Guaranteed Full Coverage Offline Fallback
-  return getBaselineRates(baseCurrency);
+  // Safety Baseline Fallback (Only reached if user is completely offline without internet)
+  return getBaselineRates(normalizedBase);
 }
 
+/**
+ * Generates an emergency baseline fallback matrix across all 150+ currencies
+ * when offline or experiencing complete network outage.
+ */
 export function getBaselineRates(baseCurrency: string = 'USD'): ExchangeRatesData {
-  const baseRateInUSD = FALLBACK_RATES_USD[baseCurrency] || 1.0;
+  const normalizedBase = baseCurrency.toUpperCase();
+  const baseRateInUSD = FALLBACK_RATES_USD[normalizedBase] || 1.0;
   const rates: Record<string, number> = {};
 
   ALL_CURRENCIES.forEach((c) => {
@@ -97,21 +272,32 @@ export function getBaselineRates(baseCurrency: string = 'USD'): ExchangeRatesDat
   });
 
   return {
-    base: baseCurrency,
+    base: normalizedBase,
     rates,
     timestamp: Date.now(),
-    lastUpdated: 'Built-in Comprehensive Matrix (Offline Fallback)',
+    date: new Date().toISOString().split('T')[0],
+    lastUpdated: 'Built-in Baseline (Offline Safety Mode)',
     provider: 'Standard ISO Baseline',
     isFallback: true,
   };
 }
 
-function normalizeRatesWithFallback(apiRates: Record<string, number>, baseCurrency: string): Record<string, number> {
+/**
+ * Ensures all known 150+ ISO currencies are accounted for, merging missing ones
+ * with high-precision baseline cross-rate ratios.
+ */
+function normalizeRatesWithFallback(
+  apiRates: Record<string, number>,
+  baseCurrency: string
+): Record<string, number> {
   const baseRateInUSD = FALLBACK_RATES_USD[baseCurrency] || 1.0;
   const normalized: Record<string, number> = { ...apiRates };
 
+  // Always guarantee base currency rate is exactly 1.0
+  normalized[baseCurrency] = 1.0;
+
   ALL_CURRENCIES.forEach((c) => {
-    if (!normalized[c.code] || normalized[c.code] <= 0) {
+    if (!normalized[c.code] || normalized[c.code] <= 0 || isNaN(normalized[c.code])) {
       const rateInUSD = FALLBACK_RATES_USD[c.code] || 1.0;
       normalized[c.code] = rateInUSD / baseRateInUSD;
     }
@@ -146,7 +332,7 @@ export function formatCurrencyValue(
 ): string {
   const currency = CURRENCY_MAP[currencyCode];
   const minorUnits = currency ? currency.minorUnits : 2;
-  const symbol = (currency && options?.showSymbol !== false) ? currency.symbol : '';
+  const symbol = currency && options?.showSymbol !== false ? currency.symbol : '';
 
   if (isNaN(value) || !isFinite(value)) return `${symbol} 0.00`;
 
@@ -172,13 +358,10 @@ export function getPPPAffordabilityScore(
   amountInUSD: number,
   pppFactor: number
 ): {
-  score: number; // 0 to 100 relative index (higher = heavier financial burden on local purchasing power)
+  score: number;
   label: 'Very Affordable' | 'Affordable' | 'Moderate' | 'Costly' | 'Very Costly';
   color: string;
 } {
-  // PPP Factor relative to US:
-  // pppFactor < 0.4: low local price level / lower average income -> imported USD goods feel much more expensive locally
-  // pppFactor > 1.0: high local price level / high income -> imported goods feel more easily affordable
   const effectiveBurden = amountInUSD / Math.max(0.1, pppFactor);
 
   if (effectiveBurden < 25) {
@@ -196,19 +379,19 @@ export function getPPPAffordabilityScore(
 
 // Generate realistic 7-point trend simulation for historical chart sparkline
 export function generateTrendPoints(code: string, currentRate: number): number[] {
-  // Use a pseudo-random seed based on currency code
   let seed = 0;
   for (let i = 0; i < code.length; i++) {
     seed += code.charCodeAt(i);
   }
   const variance = 0.02; // 2% typical weekly swing
   const points: number[] = [];
-  
+
   for (let i = 6; i >= 0; i--) {
     const pseudoRandom = Math.sin(seed * (i + 1) * 3.14) * variance;
-    const factor = 1 - (pseudoRandom * (i / 6));
+    const factor = 1 - pseudoRandom * (i / 6);
     points.push(currentRate * factor);
   }
   points[6] = currentRate; // latest is accurate
   return points;
 }
+

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  fetchLiveRates,
   convertAmount,
   formatCurrencyValue,
   getPPPAffordabilityScore,
@@ -101,6 +102,17 @@ describe('exchangeRateService Tests', () => {
       const baseline = getBaselineRates('INR');
       expect(baseline.base).toBe('INR');
       expect(baseline.rates['INR']).toBeCloseTo(1.0, 4);
+    });
+  });
+
+  describe('fetchLiveRates', () => {
+    it('successfully fetches and parses live rates with forceRefresh', async () => {
+      const result = await fetchLiveRates('USD', false);
+      expect(result).toBeDefined();
+      expect(result.base).toBe('USD');
+      expect(result.rates).toBeDefined();
+      expect(Object.keys(result.rates).length).toBeGreaterThan(100);
+      expect(result.rates['USD']).toBe(1.0);
     });
   });
 

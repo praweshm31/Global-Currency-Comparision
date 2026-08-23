@@ -18,6 +18,8 @@ export interface ExchangeRatesData {
   lastUpdated: string;
   provider: string;
   isFallback?: boolean;
+  date?: string;
+  nextUpdate?: string;
 }
 
 export interface ProductPreset {

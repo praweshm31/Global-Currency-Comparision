@@ -4,6 +4,7 @@ import { ALL_CURRENCIES, CURRENCY_MAP } from './data/currencies';
 import { PRODUCT_PRESETS } from './data/presets';
 import { fetchLiveRates, getBaselineRates, convertAmount } from './services/exchangeRateService';
 import { Header } from './components/Header';
+import { LiveMarketTicker } from './components/LiveMarketTicker';
 import { CurrencyConverterBar } from './components/CurrencyConverterBar';
 import { PriceComparisonTable } from './components/PriceComparisonTable';
 import { ProductBasketCompare } from './components/ProductBasketCompare';
@@ -46,23 +47,47 @@ export default function App() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [selectedCurrencyDetail, setSelectedCurrencyDetail] = useState<Currency | null>(null);
 
-  // Load exchange rates
-  const loadRates = useCallback(async (baseCode: string) => {
+  // Load exchange rates with optional forced live refresh
+  const loadRates = useCallback(async (baseCode: string, force: boolean = false) => {
     setIsLoadingRates(true);
     try {
-      const data = await fetchLiveRates(baseCode);
+      const data = await fetchLiveRates(baseCode, force);
       setRatesData(data);
     } catch (err) {
-      console.warn('Failed to fetch live rates, falling back to static baseline:', err);
+      console.warn('Failed to fetch live rates, falling back to baseline:', err);
       setRatesData(getBaselineRates(baseCode));
     } finally {
       setIsLoadingRates(false);
     }
   }, []);
 
-  // Fetch rates on mount and base currency changes
+  // Fetch rates on mount and when base currency changes
   useEffect(() => {
     loadRates(baseCurrency.code);
+  }, [baseCurrency.code, loadRates]);
+
+  // Periodic daily & intraday rate sync every 5 minutes + window focus/online listener
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadRates(baseCurrency.code, false);
+    }, 5 * 60 * 1000);
+
+    const handleFocus = () => {
+      loadRates(baseCurrency.code, false);
+    };
+
+    const handleOnline = () => {
+      loadRates(baseCurrency.code, true);
+    };
+
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('online', handleOnline);
+    };
   }, [baseCurrency.code, loadRates]);
 
   // Persist base currency
@@ -101,7 +126,7 @@ export default function App() {
       <Header
         ratesData={ratesData}
         isLoading={isLoadingRates}
-        onRefresh={() => loadRates(baseCurrency.code)}
+        onRefresh={() => loadRates(baseCurrency.code, true)}
         baseCurrency={baseCurrency}
         onSelectBaseCurrency={() => setIsBaseSelectorOpen(true)}
         onOpenExport={() => setIsExportModalOpen(true)}
@@ -113,7 +138,15 @@ export default function App() {
       />
 
       {/* Main Content Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+        {/* Real-Time Live Forex Market Ticker & Sync Status */}
+        <LiveMarketTicker
+          baseCurrency={baseCurrency}
+          ratesData={ratesData}
+          isLoading={isLoadingRates}
+          onRefresh={() => loadRates(baseCurrency.code, true)}
+        />
+
         {/* Converter and Price Input Bar */}
         <CurrencyConverterBar
           amount={amount}

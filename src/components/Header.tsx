@@ -144,16 +144,19 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onRefresh}
               disabled={isLoading}
-              className="hidden md:flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-xs font-medium text-white rounded-lg shadow-xs transition"
-              title="Sync latest live exchange rates"
+              className="flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-xs font-medium text-white rounded-lg shadow-xs transition"
+              title={
+                ratesData?.isFallback
+                  ? 'Using offline baseline. Click to attempt live connection.'
+                  : `Source: ${ratesData?.provider || 'Live FX Market'}. Updated ${ratesData?.lastUpdated || 'Today'}. Click to pull latest live rates.`
+              }
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>
-                {ratesData?.isFallback
-                  ? 'Offline Baseline'
-                  : ratesData?.lastUpdated
-                  ? `Live Sync`
-                  : 'Refresh'}
+              <span className="hidden sm:inline">
+                {isLoading ? 'Syncing...' : ratesData?.isFallback ? 'Offline (Sync)' : 'Live Rates'}
+              </span>
+              <span className="sm:hidden">
+                {isLoading ? '...' : 'Sync'}
               </span>
             </button>
           </div>
