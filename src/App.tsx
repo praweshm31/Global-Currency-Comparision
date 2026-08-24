@@ -15,6 +15,7 @@ import { CurrencyDetailModal } from './components/CurrencyDetailModal';
 import { CurrencyTrendsModal } from './components/CurrencyTrendsModal';
 import { FeeCalculatorModal } from './components/FeeCalculatorModal';
 import { ExportSummaryModal } from './components/ExportSummaryModal';
+import { Analytics } from '@vercel/analytics/react';
 
 export default function App() {
   // Base state
@@ -287,6 +288,9 @@ export default function App() {
         ratesData={ratesData}
         feePercentage={feePercentage}
       />
+
+      {/* Vercel Web Analytics */}
+      <Analytics />
     </div>
   );
 }
