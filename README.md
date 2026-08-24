@@ -70,8 +70,21 @@ A fast, interactive, and comprehensive worldwide currency conversion and cross-b
 ├── metadata.json               # Application metadata and capabilities
 ├── package.json                # Project dependencies and scripts
 ├── tsconfig.json               # TypeScript configuration
+├── vercel.json                 # Vercel deployment and SPA routing configuration
 └── vite.config.ts              # Vite configuration
 ```
+
+---
+
+## Deploying to Vercel
+
+This repository includes a pre-configured `vercel.json` for zero-configuration deployment to Vercel with single-page application (SPA) routing:
+
+1. Push this repository to **GitHub**.
+2. Go to [vercel.com](https://vercel.com) and click **"Add New..." → "Project"**.
+3. Import your GitHub repository.
+4. Keep the default settings (**Framework Preset**: `Vite`, **Output Directory**: `dist`).
+5. Click **"Deploy"**.
 
 ---
 

@@ -196,17 +196,21 @@ export default function App() {
       </main>
 
       {/* Footer Status Bar */}
-      <footer className="bg-slate-100 border-t border-slate-200 text-slate-500 py-3.5 text-xs mt-12">
+      <footer id="app-footer" className="bg-slate-100 border-t border-slate-200 text-slate-500 py-3.5 text-xs mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px]">
           <div className="flex items-center space-x-2 font-medium">
             <span className="font-bold text-slate-700">GlobexRate Matrix</span>
             <span>•</span>
             <span>Covering {ALL_CURRENCIES.length} Global Sovereign Currencies</span>
           </div>
-          <div className="flex items-center space-x-4 text-slate-500">
+          <div className="flex items-center space-x-3 text-slate-500">
             <span>Market Status: Live Sync</span>
             <span>•</span>
             <span>Pricing Engine v4.2</span>
+            <span>•</span>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-700 border border-slate-300/80">
+              Created by pm31
+            </span>
           </div>
         </div>
       </footer>
