@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="globexGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <filter id="shadow" x="-4" y="-4" width="72" height="72" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.15"/>
+    </filter>
+  </defs>
+  
+  <!-- Rounded Base Background -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#globexGrad)" filter="url(#shadow)"/>
+  
+  <!-- Globe Grid Lines -->
+  <!-- Outer circle -->
+  <circle cx="32" cy="32" r="19" stroke="#ffffff" stroke-width="2.5" stroke-opacity="0.95" fill="none"/>
+  
+  <!-- Horizontal Equator -->
+  <path d="M13 32H51" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.9"/>
+  
+  <!-- Latitude curves -->
+  <path d="M16 23C21 27 43 27 48 23" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.75"/>
+  <path d="M16 41C21 37 43 37 48 41" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.75"/>
+  
+  <!-- Central Longitude Ellipse -->
+  <ellipse cx="32" cy="32" rx="9" ry="19" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.9" fill="none"/>
+  
+  <!-- Vertical Meridian Line -->
+  <line x1="32" y1="13" x2="32" y2="51" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.85"/>
+  
+  <!-- Subtle Currency Glow Accents (Exchange Arrow nodes) -->
+  <circle cx="43" cy="21" r="3.5" fill="#38bdf8"/>
+  <circle cx="21" cy="43" r="3.5" fill="#60a5fa"/>
+</svg>
