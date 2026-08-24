@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Scale,
   ShoppingBag,
+  TrendingUp,
 } from 'lucide-react';
 import { Currency, ProductPreset, ExchangeRatesData } from '../types';
 import { convertAmount, formatCurrencyValue } from '../services/exchangeRateService';
@@ -19,6 +20,7 @@ interface CurrencyConverterBarProps {
   setShowPPP: (val: boolean) => void;
   ratesData: ExchangeRatesData | null;
   feePercentage: number;
+  onOpenTrends?: () => void;
 }
 
 export const CurrencyConverterBar: React.FC<CurrencyConverterBarProps> = ({
@@ -33,6 +35,7 @@ export const CurrencyConverterBar: React.FC<CurrencyConverterBarProps> = ({
   setShowPPP,
   ratesData,
   feePercentage,
+  onOpenTrends,
 }) => {
   // Quick multipliers
   const handleMultiplier = (factor: number) => {
@@ -263,8 +266,19 @@ export const CurrencyConverterBar: React.FC<CurrencyConverterBarProps> = ({
                 </div>
               );
             })}
+            {onOpenTrends && (
+              <button
+                type="button"
+                onClick={onOpenTrends}
+                className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg text-blue-700 font-semibold flex items-center space-x-1 shrink-0 transition"
+              >
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span>30D Trends</span>
+              </button>
+            )}
           </div>
         )}
+
       </div>
     </div>
   );

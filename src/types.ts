@@ -50,3 +50,40 @@ export interface ComparisonSettings {
 
 export type SortField = 'price' | 'country' | 'code' | 'ppp' | 'rate';
 export type SortOrder = 'asc' | 'desc';
+
+export type TimeFrameOption = '7D' | '30D' | '90D' | '1Y';
+
+export interface HistoricalPoint {
+  date: string;
+  formattedDate: string;
+  rate: number;
+}
+
+export interface TrendAnalytics {
+  currentRate: number;
+  minRate: number;
+  maxRate: number;
+  avgRate: number;
+  pctChange: number;
+  recommendation: 'STRONG_BUY' | 'BUY' | 'NEUTRAL' | 'WAIT';
+  recommendationText: string;
+}
+
+export type TravelCategory = 'stay' | 'food' | 'transport' | 'activities' | 'shopping' | 'buffer' | string;
+
+export interface TravelBudgetItem {
+  id: string;
+  label: string;
+  pct: number;
+  iconKey?: string;
+  color?: string;
+}
+
+export interface TravelExpense {
+  id: string;
+  title: string;
+  category: string;
+  amountLocal: number; // in destination currency
+  date: string;
+}
+

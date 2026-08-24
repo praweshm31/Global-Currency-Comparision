@@ -8,9 +8,11 @@ import { LiveMarketTicker } from './components/LiveMarketTicker';
 import { CurrencyConverterBar } from './components/CurrencyConverterBar';
 import { PriceComparisonTable } from './components/PriceComparisonTable';
 import { ProductBasketCompare } from './components/ProductBasketCompare';
+import { TravelBudgetCalculator } from './components/TravelBudgetCalculator';
 import { RegionalStats } from './components/RegionalStats';
 import { CurrencySelectModal } from './components/CurrencySelectModal';
 import { CurrencyDetailModal } from './components/CurrencyDetailModal';
+import { CurrencyTrendsModal } from './components/CurrencyTrendsModal';
 import { FeeCalculatorModal } from './components/FeeCalculatorModal';
 import { ExportSummaryModal } from './components/ExportSummaryModal';
 
@@ -30,7 +32,7 @@ export default function App() {
   const [isLoadingRates, setIsLoadingRates] = useState<boolean>(false);
   const [showPPP, setShowPPP] = useState<boolean>(false);
   const [feePercentage, setFeePercentage] = useState<number>(0);
-  const [activeTab, setActiveTab] = useState<'matrix' | 'cart' | 'regional'>('matrix');
+  const [activeTab, setActiveTab] = useState<'matrix' | 'cart' | 'travel' | 'regional'>('matrix');
 
   // Favorites
   const [favorites, setFavorites] = useState<string[]>(() => {
@@ -45,7 +47,15 @@ export default function App() {
   const [isBaseSelectorOpen, setIsBaseSelectorOpen] = useState(false);
   const [isFeeModalOpen, setIsFeeModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [isTrendsModalOpen, setIsTrendsModalOpen] = useState(false);
+  const [trendsTargetCurrency, setTrendsTargetCurrency] = useState<Currency | undefined>(undefined);
   const [selectedCurrencyDetail, setSelectedCurrencyDetail] = useState<Currency | null>(null);
+
+  // Open trends modal
+  const handleOpenTrends = (target?: Currency) => {
+    setTrendsTargetCurrency(target || CURRENCY_MAP['EUR'] || ALL_CURRENCIES[1]);
+    setIsTrendsModalOpen(true);
+  };
 
   // Load exchange rates with optional forced live refresh
   const loadRates = useCallback(async (baseCode: string, force: boolean = false) => {
@@ -131,6 +141,7 @@ export default function App() {
         onSelectBaseCurrency={() => setIsBaseSelectorOpen(true)}
         onOpenExport={() => setIsExportModalOpen(true)}
         onOpenFeeSettings={() => setIsFeeModalOpen(true)}
+        onOpenTrends={() => handleOpenTrends()}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         feePercentage={feePercentage}
@@ -160,6 +171,7 @@ export default function App() {
           setShowPPP={setShowPPP}
           ratesData={ratesData}
           feePercentage={feePercentage}
+          onOpenTrends={() => handleOpenTrends()}
         />
 
         {/* Tab 1: All Currencies Matrix (160+ countries) */}
@@ -171,6 +183,7 @@ export default function App() {
             feePercentage={feePercentage}
             showPPP={showPPP}
             onSelectCurrencyDetail={(curr) => setSelectedCurrencyDetail(curr)}
+            onOpenTrends={(curr) => handleOpenTrends(curr)}
             favorites={favorites}
             onToggleFavorite={handleToggleFavorite}
           />
@@ -185,7 +198,19 @@ export default function App() {
           />
         )}
 
-        {/* Tab 3: Regional Insights & PPP Analytics */}
+        {/* Tab 3: Travel Budget & Daily Expense Calculator */}
+        {activeTab === 'travel' && (
+          <TravelBudgetCalculator
+            homeCurrency={baseCurrency}
+            ratesData={ratesData}
+            onOpenTrends={(from, to) => {
+              setTrendsTargetCurrency(to);
+              setIsTrendsModalOpen(true);
+            }}
+          />
+        )}
+
+        {/* Tab 4: Regional Insights & PPP Analytics */}
         {activeTab === 'regional' && (
           <RegionalStats
             amount={amount}
@@ -216,6 +241,15 @@ export default function App() {
       </footer>
 
       {/* MODALS */}
+      {/* Historical Currency Trends & 30D Interactive Chart Modal */}
+      <CurrencyTrendsModal
+        isOpen={isTrendsModalOpen}
+        onClose={() => setIsTrendsModalOpen(false)}
+        initialFromCurrency={baseCurrency}
+        initialToCurrency={trendsTargetCurrency}
+        ratesData={ratesData}
+      />
+
       {/* Base Currency Picker Modal */}
       <CurrencySelectModal
         isOpen={isBaseSelectorOpen}
@@ -256,3 +290,4 @@ export default function App() {
     </div>
   );
 }
+

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Globe, RefreshCw, Layers, Sparkles, SlidersHorizontal, Download } from 'lucide-react';
+import { Globe, RefreshCw, Layers, Sparkles, SlidersHorizontal, Download, Plane, TrendingUp } from 'lucide-react';
 import { Currency, ExchangeRatesData } from '../types';
 
 interface HeaderProps {
@@ -10,8 +10,9 @@ interface HeaderProps {
   onSelectBaseCurrency: () => void;
   onOpenExport: () => void;
   onOpenFeeSettings: () => void;
-  activeTab: 'matrix' | 'cart' | 'regional';
-  setActiveTab: (tab: 'matrix' | 'cart' | 'regional') => void;
+  onOpenTrends: () => void;
+  activeTab: 'matrix' | 'cart' | 'travel' | 'regional';
+  setActiveTab: (tab: 'matrix' | 'cart' | 'travel' | 'regional') => void;
   feePercentage: number;
   totalCurrenciesCount: number;
 }
@@ -24,6 +25,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectBaseCurrency,
   onOpenExport,
   onOpenFeeSettings,
+  onOpenTrends,
   activeTab,
   setActiveTab,
   feePercentage,
@@ -51,8 +53,16 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* Mobile Refresh */}
+            {/* Mobile Refresh & Trends */}
             <div className="md:hidden flex items-center space-x-2">
+              <button
+                onClick={onOpenTrends}
+                aria-label="View rate trends"
+                className="p-2 text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 rounded-lg transition"
+                title="Historical Rate Trends"
+              >
+                <TrendingUp className="w-4 h-4" />
+              </button>
               <button
                 onClick={onRefresh}
                 disabled={isLoading}
@@ -65,10 +75,10 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Nav View Tabs */}
-          <div className="flex items-center space-x-1 sm:space-x-4 text-sm font-medium text-slate-500 md:h-16">
+          <div className="flex items-center space-x-1 sm:space-x-3 text-sm font-medium text-slate-500 md:h-16 overflow-x-auto scrollbar-none">
             <button
               onClick={() => setActiveTab('matrix')}
-              className={`flex items-center space-x-2 px-3 py-1.5 md:py-0 md:h-16 text-xs sm:text-sm font-medium transition border-b-2 ${
+              className={`flex items-center space-x-1.5 px-2.5 py-1.5 md:py-0 md:h-16 text-xs sm:text-sm font-medium transition border-b-2 shrink-0 ${
                 activeTab === 'matrix'
                   ? 'text-blue-600 border-blue-600 font-semibold'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -79,18 +89,29 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               onClick={() => setActiveTab('cart')}
-              className={`flex items-center space-x-2 px-3 py-1.5 md:py-0 md:h-16 text-xs sm:text-sm font-medium transition border-b-2 ${
+              className={`flex items-center space-x-1.5 px-2.5 py-1.5 md:py-0 md:h-16 text-xs sm:text-sm font-medium transition border-b-2 shrink-0 ${
                 activeTab === 'cart'
                   ? 'text-blue-600 border-blue-600 font-semibold'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
               <Layers className="w-4 h-4" />
-              <span>Multi-Item Basket</span>
+              <span>Shopping Basket</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('travel')}
+              className={`flex items-center space-x-1.5 px-2.5 py-1.5 md:py-0 md:h-16 text-xs sm:text-sm font-medium transition border-b-2 shrink-0 ${
+                activeTab === 'travel'
+                  ? 'text-blue-600 border-blue-600 font-semibold'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Plane className="w-4 h-4" />
+              <span>Travel Budget</span>
             </button>
             <button
               onClick={() => setActiveTab('regional')}
-              className={`flex items-center space-x-2 px-3 py-1.5 md:py-0 md:h-16 text-xs sm:text-sm font-medium transition border-b-2 ${
+              className={`flex items-center space-x-1.5 px-2.5 py-1.5 md:py-0 md:h-16 text-xs sm:text-sm font-medium transition border-b-2 shrink-0 ${
                 activeTab === 'regional'
                   ? 'text-blue-600 border-blue-600 font-semibold'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -103,6 +124,16 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Quick Actions & Live Status */}
           <div className="flex items-center space-x-2 justify-end">
+            {/* Historical Trends Modal Trigger */}
+            <button
+              onClick={onOpenTrends}
+              className="hidden lg:flex items-center space-x-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold rounded-lg border border-blue-200 transition shadow-xs"
+              title="Interactive Rate Charts & 30-Day Trends"
+            >
+              <TrendingUp className="w-3.5 h-3.5 text-blue-600" />
+              <span>Rate Trends</span>
+            </button>
+
             {/* Base Currency Trigger */}
             <button
               onClick={onSelectBaseCurrency}
@@ -165,3 +196,4 @@ export const Header: React.FC<HeaderProps> = ({
     </header>
   );
 };
+

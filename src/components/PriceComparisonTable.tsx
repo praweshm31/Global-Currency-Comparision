@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   List,
   Eye,
+  TrendingUp,
 } from 'lucide-react';
 import { Currency, ExchangeRatesData, SortField, SortOrder } from '../types';
 import { ALL_CURRENCIES } from '../data/currencies';
@@ -25,6 +26,7 @@ interface PriceComparisonTableProps {
   feePercentage: number;
   showPPP: boolean;
   onSelectCurrencyDetail: (curr: Currency) => void;
+  onOpenTrends?: (curr: Currency) => void;
   favorites: string[];
   onToggleFavorite: (code: string) => void;
 }
@@ -36,6 +38,7 @@ export const PriceComparisonTable: React.FC<PriceComparisonTableProps> = ({
   feePercentage,
   showPPP,
   onSelectCurrencyDetail,
+  onOpenTrends,
   favorites,
   onToggleFavorite,
 }) => {
@@ -490,8 +493,15 @@ export const PriceComparisonTable: React.FC<PriceComparisonTableProps> = ({
                     </td>
 
                     {/* Sparkline Trend */}
-                    <td className="py-3 px-4 text-center hidden sm:table-cell">
-                      <div className="flex justify-center">
+                    <td
+                      className="py-3 px-4 text-center hidden sm:table-cell cursor-pointer hover:bg-blue-50/50 transition rounded-lg"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (onOpenTrends) onOpenTrends(curr);
+                      }}
+                      title={`Click to view 30-day interactive rate chart for ${baseCurrency.code}/${curr.code}`}
+                    >
+                      <div className="flex justify-center items-center space-x-1">
                         <CurrencySparkline code={curr.code} rate={curr.directRate} />
                       </div>
                     </td>
@@ -499,6 +509,16 @@ export const PriceComparisonTable: React.FC<PriceComparisonTableProps> = ({
                     {/* Actions */}
                     <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end space-x-1">
+                        {onOpenTrends && (
+                          <button
+                            onClick={() => onOpenTrends(curr)}
+                            className="p-1.5 text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition"
+                            title="View 30-day chart & historical trend"
+                            aria-label={`View trend chart for ${curr.code}`}
+                          >
+                            <TrendingUp className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           onClick={(e) => handleCopy(formattedPrice, curr.code, e)}
                           className="p-1.5 text-slate-400 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
@@ -602,8 +622,20 @@ export const PriceComparisonTable: React.FC<PriceComparisonTableProps> = ({
 
                 {/* Card Footer */}
                 <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                  <div className="font-mono">
-                    1 {baseCurrency.code} = {curr.directRate.toFixed(curr.minorUnits > 0 ? 2 : 0)} {curr.code}
+                  <div className="font-mono flex items-center space-x-1.5">
+                    <span>1 {baseCurrency.code} = {curr.directRate.toFixed(curr.minorUnits > 0 ? 2 : 0)} {curr.code}</span>
+                    {onOpenTrends && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenTrends(curr);
+                        }}
+                        className="p-1 text-blue-600 hover:bg-blue-50 rounded"
+                        title="View 30-day rate chart"
+                      >
+                        <TrendingUp className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
@@ -619,6 +651,7 @@ export const PriceComparisonTable: React.FC<PriceComparisonTableProps> = ({
                     {curr.pppAffordability.label}
                   </span>
                 </div>
+
               </div>
             );
           })}

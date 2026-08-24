@@ -143,12 +143,14 @@ export const CurrencyDetailModal: React.FC<CurrencyDetailModalProps> = ({
                 <div className="relative">
                   <input
                     type="number"
+                    min="0"
+                    step="any"
                     value={localInput}
                     onChange={(e) => setLocalInput(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                    className="w-full bg-white border border-slate-200 rounded-xl pl-3 pr-16 py-2 text-slate-800 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     placeholder="Enter amount"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-mono">
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-0.5 bg-slate-100 border border-slate-200 rounded-md text-xs font-mono font-bold text-slate-600 shadow-2xs pointer-events-none select-none">
                     {currency.code}
                   </span>
                 </div>
